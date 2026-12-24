@@ -103,6 +103,13 @@ You can also enable other suboptions of `-F` doing what is reported in the follo
     -S or --logsize <MAXSIZE>
 > Use this flag to set a maximum size (in MB) to the output log file. Deactivated by default.
 
+    -P or --proxy-protocol
+> Expect a [PROXY protocol](https://www.haproxy.org/download/2.9/doc/proxy-protocol.txt) header (v1 or v2) in front of each connection,
+as sent by a reverse proxy such as Traefik, HAProxy or nginx (stream module). py-kms then logs and stores the address of the real client
+instead of the address of the proxy. Connections without a header (e.g. the Docker health check) are still served as usual.
+Only enable this if the KMS port can be reached through the proxy alone: any client that connects directly could send a header with a made-up address.
+Deactivated by default.
+
 #### subparser `connect`
 
     -n or --listen <'IP,PORT'>
@@ -247,6 +254,11 @@ ENV LOGFILE /var/log/pykms_logserver.log
 # Log file size in MB
 # Use this flag to set a maximum size (in MB) to the output log file. Deactivated by default.
 ENV LOGSIZE ""
+
+# PROXY protocol
+# Set to 1 if a reverse proxy (e.g. Traefik, HAProxy) sends a PROXY protocol header, so the real client address is logged and stored.
+# Only enable this if the KMS port can be reached through the proxy alone. Deactivated by default.
+ENV PROXY_PROTOCOL 0
 ```
 
 ## Activation Procedure

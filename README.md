@@ -21,6 +21,7 @@ Semantic versioning is now being used in this project, so checkout the [GitHub R
   - It's written in Python.
   - Supports execution by `Docker`, `systemd` and many more...
   - Uses `sqlite` for persistent data storage (with a simple web-based explorer).
+  - Works behind a TCP reverse proxy (Traefik, HAProxy, nginx) and keeps the real client IP via the PROXY protocol, see [Getting Started](docs/Getting%20Started.md#behind-a-reverse-proxy-proxy-protocol).
 
 ## Documentation
 The wiki has been completely reworked and is now available on [readthedocs.io](https://py-kms.readthedocs.io/en/latest/). It should provide you all the necessary information about how to setup and to use _py-kms_, all without clumping this readme. The documentation also houses more details about the activation procedure with _py-kms_ and how to get GVLK keys.

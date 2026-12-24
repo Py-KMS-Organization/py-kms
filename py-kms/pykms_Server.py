@@ -23,6 +23,7 @@ from pykms_Misc import KmsParser, KmsParserException, KmsParserHelp
 from pykms_Misc import kms_parser_get, kms_parser_check_optionals, kms_parser_check_positionals, kms_parser_check_connect
 from pykms_Format import enco, deco, pretty_printer, justify
 from pykms_Connect import MultipleListener
+from pykms_ProxyProtocol import read_proxy_header, ProxyProtocolError
 
 srv_version             = "py-kms_2020-10-01"
 __license__             = "The Unlicense"
@@ -211,6 +212,8 @@ Type \"RANDOM\" to auto-generate the HWID.',
                         'def' : None, 'des' : "timeoutsndrcv"},
         'asyncmsg'   : {'help' : 'Prints pretty / logging messages asynchronously. Deactivated by default.',
                         'def' : False, 'des' : "asyncmsg"},
+        'proxyproto' : {'help' : 'Expect a PROXY protocol (v1 or v2) header from a reverse proxy (e.g. Traefik, HAProxy, nginx) and use the client address it carries. Connections without a header are still served. Only enable this if the port is reachable through the proxy alone, since any client can send a header. Deactivated by default.',
+                        'def' : False, 'des' : "proxyprotocol"},
         'llevel'     : {'help' : 'Use this option to set a log level. The default is \"WARNING\".', 'def' : "WARNING", 'des' : "loglevel",
                         'choi' : ["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "MININFO"]},
         'lfile'      : {'help' : 'Use this option to set an output log file. The default is \"pykms_logserver.log\". \
@@ -250,6 +253,8 @@ def server_options():
                                    help = srv_options['time1']['help'], type = str)
         server_parser.add_argument("-y", "--async-msg", action = "store_true", dest = srv_options['asyncmsg']['des'],
                                    default = srv_options['asyncmsg']['def'], help = srv_options['asyncmsg']['help'])
+        server_parser.add_argument("-P", "--proxy-protocol", action = "store_true", dest = srv_options['proxyproto']['des'],
+                                   default = srv_options['proxyproto']['def'], help = srv_options['proxyproto']['help'])
         server_parser.add_argument("-V", "--loglevel", action = "store", dest = srv_options['llevel']['des'], choices = srv_options['llevel']['choi'],
                                    default = srv_options['llevel']['def'], help = srv_options['llevel']['help'], type = str)
         server_parser.add_argument("-F", "--logfile", nargs = "+", action = "store", dest = srv_options['lfile']['des'],
@@ -484,6 +489,17 @@ class kmsServerHandler(socketserver.BaseRequestHandler):
 
         def handle(self):
                 self.request.settimeout(srv_config['timeoutsndrcv'])
+                if srv_config.get('proxyprotocol'):
+                        try:
+                                proxied_address = read_proxy_header(self.request)
+                        except (ProxyProtocolError, socket.error) as e:
+                                pretty_printer(log_obj = loggersrv.error,
+                                               put_text = "{reverse}{red}{bold}While reading PROXY protocol header: %s{end}" %str(e))
+                                return
+                        if proxied_address:
+                                loggersrv.info("Connection proxied for: %s:%d" %(proxied_address[0], proxied_address[1]))
+                                self.client_address = proxied_address
+                                srv_config['raddr'] = self.client_address
                 while True:
                         # self.request is the TCP socket connected to the client
                         try:

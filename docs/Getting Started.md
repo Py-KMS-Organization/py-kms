@@ -68,6 +68,55 @@ docker run -it -d --name py3-kms \
 ```
 You can omit the `-p 8080:8080` option if you plan to use the `minimal` or `latest` image, which does not include the `sqlite` module support.
 
+#### Behind a reverse proxy (PROXY protocol)
+When _py-kms_ runs behind a TCP reverse proxy such as Traefik, HAProxy or nginx (stream module), every connection reaches
+_py-kms_ from the proxy. The logs and the "Last Address" column of the web-interface then show the proxy's IP for every client.
+
+To keep the real client address, let the proxy send a [PROXY protocol](https://www.haproxy.org/download/2.9/doc/proxy-protocol.txt)
+header (v1 or v2) and start _py-kms_ with `-P` / `--proxy-protocol` (Docker: `PROXY_PROTOCOL=1`). Connections without a header,
+like the Docker health check, are still served as usual.
+
+> **Note:** only enable this if the KMS port can be reached through the proxy alone. Anyone who can connect to _py-kms_ directly
+> could send a header with a made-up address.
+
+##### Traefik (v3)
+Since Traefik v3.5.2 the PROXY protocol is configured on a TCP `serversTransport`. Traefik cannot define one with Docker labels,
+so it needs one extra file in a directory loaded by Traefik's file provider (e.g. `--providers.file.directory=/etc/traefik/dynamic`):
+
+```yaml
+# /etc/traefik/dynamic/kms-proxy-protocol.yaml
+tcp:
+  serversTransports:
+    proxy-protocol-v2:
+      proxyProtocol:
+        version: 2
+```
+
+The transport only affects services that reference it. Point the _py-kms_ service at it with a label:
+
+```yaml
+services:
+  kms:
+    image: ghcr.io/py-kms-organization/py-kms:python3
+    environment:
+      PROXY_PROTOCOL: 1
+    networks:
+      - proxy   # no published ports: clients reach py-kms through Traefik only
+    labels:
+      - "traefik.enable=true"
+      - "traefik.tcp.routers.kms.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.kms.entrypoints=kms"   # entrypoint on :1688
+      - "traefik.tcp.services.kms.loadbalancer.server.port=1688"
+      - "traefik.tcp.services.kms.loadbalancer.serversTransport=proxy-protocol-v2@file"
+```
+
+On Traefik older than v3.5.2 you can skip the extra file and use the label
+`traefik.tcp.services.kms.loadbalancer.proxyProtocol.version=2` instead (still accepted later on, but deprecated).
+
+##### HAProxy / nginx
+* HAProxy: add `send-proxy-v2` (or `send-proxy`) to the `server` line of the _py-kms_ backend.
+* nginx (stream module): add `proxy_protocol on;` to the `server` block that proxies to _py-kms_.
+
 ### Systemd
 If you are running a Linux distro using `systemd`, create the file: `sudo nano /etc/systemd/system/py3-kms.service`, then add the following (change it where needed) and save:
 ```systemd

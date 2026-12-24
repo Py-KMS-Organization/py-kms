@@ -25,6 +25,7 @@ log_file = os.environ.get('LOGFILE', 'STDOUT')
 listen_ip = os.environ.get('IP', '::').split()
 listen_port = os.environ.get('PORT', '1688')
 want_webui = os.environ.get('WEBUI', '0') == '1' # if the variable is not provided, we assume the user does not want the webui
+want_proxy_protocol = os.environ.get('PROXY_PROTOCOL', '0') == '1'
 
 def start_kms(logger):
   # Make sure the full path to the db exists
@@ -37,6 +38,8 @@ def start_kms(logger):
     if env in os.environ and os.environ.get(env) != '':
       command.append(arg)
       command.append(os.environ.get(env))
+  if want_proxy_protocol:
+    command.append('-P')
   if want_webui: # add this command directly before the "connect" subparser - otherwise you'll get silent crashes!
     command.append('-s')
     command.append(db_path)

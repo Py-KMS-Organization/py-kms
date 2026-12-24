@@ -18,6 +18,7 @@ ENV LOGFILE=STDOUT
 ENV LOGSIZE=""
 ENV TZ=America/Chicago
 ENV WEBUI=1
+ENV PROXY_PROTOCOL=0
 
 COPY docker/docker-py3-kms/requirements.txt /home/py-kms/
 RUN apk add --no-cache --update \
